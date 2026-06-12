@@ -1,0 +1,24 @@
+---
+description: Governança do NetMonitor — ler plano e ADRs antes de alterar o sistema e registrar decisões estruturais
+alwaysApply: true
+---
+
+# Contexto e governança de documentação
+
+## Antes de qualquer alteração
+
+- Leia `docs/plano.md` (fonte de verdade da arquitetura do NetMonitor) antes de iniciar qualquer alteração no sistema.
+- Leia os ADRs em `docs/adrs/` para conhecer as decisões já tomadas e não contrariá-las sem registrar uma nova decisão.
+
+## Alterações estruturais exigem ADR
+
+Sempre que fizer uma alteração estrutural — por exemplo: mudança de stack ou de framework, schema do banco de dados, arquitetura de processos, formato de configuração, formato de persistência ou fluxo de instalação — crie um novo ADR em `docs/adrs/`:
+
+- Nomeie sequencialmente: `NNNN-titulo.md` (próximo número após o maior existente).
+- Siga o mesmo formato dos ADRs existentes: título, data, status (Aceito), e as seções **Contexto**, **Decisão**, **Alternativas consideradas**, **Consequências**.
+- Se a nova decisão substituir uma anterior, mencione explicitamente qual ADR ela supera.
+
+## Manter o plano atualizado
+
+- Quando a arquitetura mudar, atualize `docs/plano.md` para refletir o estado atual (estrutura do projeto, componentes, diagrama).
+- Escreva toda a documentação em português.
