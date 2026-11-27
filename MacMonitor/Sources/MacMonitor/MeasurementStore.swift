@@ -2,7 +2,8 @@ import Foundation
 import SQLite3
 
 /// Persistência do histórico em SQLite (API C, sem dependências externas).
-/// Banco em `~/Library/Application Support/NetMonitor/history.db`.
+/// Banco em `~/Library/Application Support/MacMonitor/history.db`
+/// (migrado da pasta `NetMonitor` na primeira execução — ver `LegacyMigration`).
 actor MeasurementStore {
     enum StoreError: Error, LocalizedError {
         case openFailed(String)
@@ -31,7 +32,7 @@ actor MeasurementStore {
         } else {
             let supportDir = FileManager.default
                 .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("NetMonitor", isDirectory: true)
+                .appendingPathComponent("MacMonitor", isDirectory: true)
             try FileManager.default.createDirectory(at: supportDir, withIntermediateDirectories: true)
             url = supportDir.appendingPathComponent("history.db")
         }
@@ -70,6 +71,19 @@ actor MeasurementStore {
             out_discards INTEGER NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_router_metrics_timestamp ON router_metrics(timestamp);
+        CREATE TABLE IF NOT EXISTS system_metrics (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp REAL NOT NULL,
+            cpu_avg REAL NOT NULL,
+            cpu_max REAL NOT NULL,
+            mem_used_pct_avg REAL NOT NULL,
+            mem_used_bytes_avg REAL NOT NULL,
+            swap_used_bytes_avg REAL NOT NULL,
+            disk_used_pct REAL NOT NULL,
+            disk_read_mbs_avg REAL NOT NULL,
+            disk_write_mbs_avg REAL NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_system_metrics_timestamp ON system_metrics(timestamp);
         """
         if sqlite3_exec(db, schema, nil, nil, nil) != SQLITE_OK {
             let message = String(cString: sqlite3_errmsg(db))
@@ -312,6 +326,88 @@ actor MeasurementStore {
                 outErrors: sqlite3_column_int64(statement, 7),
                 inDiscards: sqlite3_column_int64(statement, 8),
                 outDiscards: sqlite3_column_int64(statement, 9)
+            ))
+        }
+        return results
+    }
+
+    // MARK: - Métricas da máquina (system_metrics)
+
+    /// Insere a média de um minuto de amostras da máquina.
+    func insertSystemMetric(_ metric: SystemMetric) throws {
+        let sql = """
+        INSERT INTO system_metrics
+            (timestamp, cpu_avg, cpu_max, mem_used_pct_avg, mem_used_bytes_avg, swap_used_bytes_avg,
+             disk_used_pct, disk_read_mbs_avg, disk_write_mbs_avg)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+        """
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
+            throw StoreError.sqlError(String(cString: sqlite3_errmsg(db)))
+        }
+        defer { sqlite3_finalize(statement) }
+
+        sqlite3_bind_double(statement, 1, metric.timestamp.timeIntervalSince1970)
+        sqlite3_bind_double(statement, 2, metric.cpuAvg)
+        sqlite3_bind_double(statement, 3, metric.cpuMax)
+        sqlite3_bind_double(statement, 4, metric.memoryUsedPercentAvg)
+        sqlite3_bind_double(statement, 5, metric.memoryUsedBytesAvg)
+        sqlite3_bind_double(statement, 6, metric.swapUsedBytesAvg)
+        sqlite3_bind_double(statement, 7, metric.diskUsedPercent)
+        sqlite3_bind_double(statement, 8, metric.diskReadMBsAvg)
+        sqlite3_bind_double(statement, 9, metric.diskWriteMBsAvg)
+
+        guard sqlite3_step(statement) == SQLITE_DONE else {
+            throw StoreError.sqlError(String(cString: sqlite3_errmsg(db)))
+        }
+    }
+
+    /// Remove métricas da máquina mais antigas que `retentionDays` dias.
+    func purgeSystemMetrics(olderThanDays retentionDays: Int) throws {
+        let cutoff = Date().addingTimeInterval(-Double(max(retentionDays, 1)) * 86_400)
+        let sql = "DELETE FROM system_metrics WHERE timestamp < ?;"
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
+            throw StoreError.sqlError(String(cString: sqlite3_errmsg(db)))
+        }
+        defer { sqlite3_finalize(statement) }
+
+        sqlite3_bind_double(statement, 1, cutoff.timeIntervalSince1970)
+        guard sqlite3_step(statement) == SQLITE_DONE else {
+            throw StoreError.sqlError(String(cString: sqlite3_errmsg(db)))
+        }
+    }
+
+    /// Métricas da máquina a partir de `since`, em ordem cronológica.
+    func fetchSystemMetrics(since: Date) throws -> [SystemMetric] {
+        let sql = """
+        SELECT id, timestamp, cpu_avg, cpu_max, mem_used_pct_avg, mem_used_bytes_avg, swap_used_bytes_avg,
+               disk_used_pct, disk_read_mbs_avg, disk_write_mbs_avg
+        FROM system_metrics
+        WHERE timestamp >= ?
+        ORDER BY timestamp ASC;
+        """
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
+            throw StoreError.sqlError(String(cString: sqlite3_errmsg(db)))
+        }
+        defer { sqlite3_finalize(statement) }
+
+        sqlite3_bind_double(statement, 1, since.timeIntervalSince1970)
+
+        var results: [SystemMetric] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            results.append(SystemMetric(
+                id: sqlite3_column_int64(statement, 0),
+                timestamp: Date(timeIntervalSince1970: sqlite3_column_double(statement, 1)),
+                cpuAvg: sqlite3_column_double(statement, 2),
+                cpuMax: sqlite3_column_double(statement, 3),
+                memoryUsedPercentAvg: sqlite3_column_double(statement, 4),
+                memoryUsedBytesAvg: sqlite3_column_double(statement, 5),
+                swapUsedBytesAvg: sqlite3_column_double(statement, 6),
+                diskUsedPercent: sqlite3_column_double(statement, 7),
+                diskReadMBsAvg: sqlite3_column_double(statement, 8),
+                diskWriteMBsAvg: sqlite3_column_double(statement, 9)
             ))
         }
         return results

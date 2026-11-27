@@ -49,7 +49,7 @@ struct HistoryView: View {
                 ContentUnavailableView(
                     "Sem medições no período",
                     systemImage: "chart.xyaxis.line",
-                    description: Text("As medições aparecem aqui conforme o NetMonitor executa os testes.")
+                    description: Text("As medições aparecem aqui conforme o MacMonitor executa os testes.")
                 )
             } else {
                 content

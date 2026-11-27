@@ -20,7 +20,7 @@ enum SNMPClient {
             case .toolNotFound(let tool):
                 return "Ferramenta SNMP não encontrada: \(tool)"
             case .timeout(let host):
-                return "Sem resposta SNMP de \(host) (timeout). Verifique se o SNMP está habilitado no roteador, se o endereço é o gateway da rede e se o NetMonitor tem permissão de Rede Local (Ajustes do Sistema > Privacidade e Segurança)."
+                return "Sem resposta SNMP de \(host) (timeout). Verifique se o SNMP está habilitado no roteador, se o endereço é o gateway da rede e se o MacMonitor tem permissão de Rede Local (Ajustes do Sistema > Privacidade e Segurança)."
             case .credentials(let message):
                 return message
             case .processFailed(let message):

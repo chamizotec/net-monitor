@@ -9,6 +9,9 @@ enum KeychainStore {
     static let legacyAuthPasswordAccount = "snmpv3-auth-password"
     static let legacyPrivPasswordAccount = "snmpv3-priv-password"
 
+    /// Nome do serviço no Keychain. Mantido como "NetMonitor SNMPv3" (nome
+    /// anterior do app) para preservar as senhas já gravadas sem reescrevê-las
+    /// (ADR 0011). É um identificador interno, não aparece para o usuário.
     private static let service = "NetMonitor SNMPv3"
 
     /// Conta da senha de autenticação do dispositivo: `auth-<uuid>`.

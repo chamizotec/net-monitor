@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Janela de configurações (Settings scene nativa) com abas:
-/// "Geral" (speedtest/histórico) e "Dispositivos SNMP" (monitoramento SNMPv3
-/// de múltiplos dispositivos: roteadores, modems, switch...).
+/// "Geral" (Barra de Menus, internet, máquina e histórico) e "Dispositivos SNMP"
+/// (monitoramento SNMP de múltiplos dispositivos: roteadores, modems, switch...).
 struct SettingsView: View {
     var body: some View {
         TabView {
@@ -15,9 +15,15 @@ struct SettingsView: View {
     }
 }
 
-// MARK: - Aba Geral (speedtest e histórico)
+// MARK: - Aba Geral (Barra de Menus, internet, máquina e histórico)
 
 private struct GeneralSettingsTab: View {
+    @AppStorage(SettingsStore.menuBarModeKey)
+    private var menuBarMode: MenuBarMode = .internet
+
+    @AppStorage(SettingsStore.systemPollSecondsKey)
+    private var systemPollSeconds = SettingsStore.defaultSystemPollSeconds
+
     @AppStorage(SettingsStore.intervalMinutesKey)
     private var intervalMinutes = SettingsStore.defaultIntervalMinutes
 
@@ -26,7 +32,34 @@ private struct GeneralSettingsTab: View {
 
     var body: some View {
         Form {
-            Section("Testes") {
+            Section("Barra de Menus") {
+                Picker("Exibir na Barra de Menus", selection: $menuBarMode) {
+                    ForEach(MenuBarMode.allCases) { mode in
+                        Text(mode.label).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                Text("Internet mostra a velocidade (↓ ↑ Mbps). Máquina mostra CPU, memória e disco. Ao clicar na barra, o painel mostra sempre todas as informações atuais, qualquer que seja a escolha.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Máquina") {
+                Stepper(value: $systemPollSeconds, in: 1...60) {
+                    HStack {
+                        Text("Intervalo de atualização")
+                        Spacer()
+                        Text("\(systemPollSeconds) s")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                }
+                Text("CPU, memória e disco são amostrados nesse intervalo (mínimo 1 s) e a média de cada minuto vai para o histórico. Aplicado a partir da próxima amostra, sem reiniciar o app.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Testes de internet") {
                 Stepper(value: $intervalMinutes, in: 1...1440) {
                     HStack {
                         Text("Intervalo entre testes")
@@ -36,7 +69,7 @@ private struct GeneralSettingsTab: View {
                             .monospacedDigit()
                     }
                 }
-                Text("Aplicado a partir do próximo ciclo, sem reiniciar o app. Cada teste consome ~100–200 MB de dados.")
+                Text("Aplicado a partir do próximo ciclo, sem reiniciar o app. Cada teste consome centenas de MB de dados reais.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -51,7 +84,7 @@ private struct GeneralSettingsTab: View {
                             .monospacedDigit()
                     }
                 }
-                Text("Medições e métricas dos dispositivos mais antigas que a retenção são removidas automaticamente.")
+                Text("Medições de internet, métricas da máquina e dos dispositivos mais antigas que a retenção são removidas automaticamente.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

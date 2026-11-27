@@ -10,8 +10,11 @@ final class AppShared {
     let store: MeasurementStore?
     let runner: SpeedtestRunner
     let routerPoller: RouterPoller
+    let systemPoller: SystemPoller
 
     private init() {
+        // Primeiro: traz dados e preferências do NetMonitor (nome anterior).
+        LegacyMigration.migrateIfNeeded()
         // A migração da config antiga roda antes de registerDefaults para
         // detectar apenas valores realmente persistidos pelo modelo antigo.
         SettingsStore.migrateLegacySNMPConfigIfNeeded()
@@ -21,6 +24,7 @@ final class AppShared {
         store = try? MeasurementStore(legacyDeviceID: SettingsStore.snmpLegacyDeviceID)
         runner = SpeedtestRunner(state: state, store: store)
         routerPoller = RouterPoller(state: state, store: store)
+        systemPoller = SystemPoller(state: state, store: store)
     }
 }
 
@@ -35,15 +39,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct NetMonitorApp: App {
+struct MacMonitorApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     private let state: AppState
     private let runner: SpeedtestRunner
     private let store: MeasurementStore?
 
+    /// Modo da Barra de Menus (Internet ou Máquina), escolhido nas Configurações.
+    @AppStorage(SettingsStore.menuBarModeKey) private var menuBarMode: MenuBarMode = .internet
+
     static let historyWindowID = "history"
     static let routerWindowID = "router"
+    static let systemWindowID = "system"
 
     init() {
         let shared = AppShared.shared
@@ -52,22 +60,30 @@ struct NetMonitorApp: App {
         store = shared.store
         runner.start()
         shared.routerPoller.start()
+        shared.systemPoller.start()
     }
 
     var body: some Scene {
         MenuBarExtra {
             MenuView(state: state, runner: runner)
         } label: {
-            Text(state.menuBarTitle)
+            Text(state.menuBarTitle(for: menuBarMode))
         }
-        .menuBarExtraStyle(.menu)
+        // Estilo janela: o painel atualiza ao vivo enquanto aberto (o estilo
+        // menu congela o conteúdo). Ver ADR 0013.
+        .menuBarExtraStyle(.window)
 
-        Window("Histórico — NetMonitor", id: Self.historyWindowID) {
+        Window("Histórico de internet — MacMonitor", id: Self.historyWindowID) {
             HistoryView(store: store)
         }
         .defaultSize(width: 780, height: 640)
 
-        Window("Roteador — NetMonitor", id: Self.routerWindowID) {
+        Window("Máquina — MacMonitor", id: Self.systemWindowID) {
+            SystemView(state: state, store: store)
+        }
+        .defaultSize(width: 820, height: 780)
+
+        Window("Roteador — MacMonitor", id: Self.routerWindowID) {
             RouterView(state: state, store: store)
         }
         .defaultSize(width: 800, height: 700)

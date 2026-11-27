@@ -1,5 +1,5 @@
 ---
-description: Governança do NetMonitor — ler plano e ADRs antes de alterar o sistema e registrar decisões estruturais
+description: Governança do MacMonitor — ler plano e ADRs antes de alterar o sistema e registrar decisões estruturais
 alwaysApply: true
 ---
 
@@ -7,7 +7,7 @@ alwaysApply: true
 
 ## Antes de qualquer alteração
 
-- Leia `docs/plano.md` (fonte de verdade da arquitetura do NetMonitor) antes de iniciar qualquer alteração no sistema.
+- Leia `docs/plano.md` (fonte de verdade da arquitetura do MacMonitor) antes de iniciar qualquer alteração no sistema.
 - Leia os ADRs em `docs/adrs/` para conhecer as decisões já tomadas e não contrariá-las sem registrar uma nova decisão.
 
 ## Alterações estruturais exigem ADR

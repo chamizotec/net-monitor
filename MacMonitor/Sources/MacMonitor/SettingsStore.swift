@@ -1,11 +1,29 @@
 import Foundation
 
+/// O que a Barra de Menus exibe. O painel aberto ao clicar mostra sempre
+/// todas as informações, independentemente desta escolha (ADR 0013).
+enum MenuBarMode: String, CaseIterable, Identifiable {
+    case internet
+    case machine
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .internet: return "Internet"
+        case .machine: return "Máquina"
+        }
+    }
+}
+
 /// Configurações persistidas em UserDefaults.
 /// O runner e o purge releem os valores a cada ciclo, então mudanças
 /// aplicam sem reiniciar o app.
 enum SettingsStore {
     static let intervalMinutesKey = "interval_minutes"
     static let retentionDaysKey = "retention_days"
+    static let menuBarModeKey = "menubar_mode"
+    static let systemPollSecondsKey = "system_poll_seconds"
 
     static let snmpDevicesKey = "snmp_devices"
     static let snmpPollSecondsKey = "snmp_poll_seconds"
@@ -21,6 +39,7 @@ enum SettingsStore {
 
     static let defaultIntervalMinutes = 15
     static let defaultRetentionDays = 30
+    static let defaultSystemPollSeconds = 1
 
     static let defaultSNMPHost = "192.168.1.1"
     static let defaultSNMPPollSeconds = 10
@@ -30,7 +49,16 @@ enum SettingsStore {
             intervalMinutesKey: defaultIntervalMinutes,
             retentionDaysKey: defaultRetentionDays,
             snmpPollSecondsKey: defaultSNMPPollSeconds,
+            systemPollSecondsKey: defaultSystemPollSeconds,
+            menuBarModeKey: MenuBarMode.internet.rawValue,
         ])
+    }
+
+    /// Intervalo de amostragem da máquina (CPU, memória, disco), em
+    /// segundos (mínimo 1).
+    static var systemPollSeconds: Int {
+        get { max(UserDefaults.standard.integer(forKey: systemPollSecondsKey), 1) }
+        set { UserDefaults.standard.set(max(newValue, 1), forKey: systemPollSecondsKey) }
     }
 
     /// Intervalo entre testes, em minutos (mínimo 1).

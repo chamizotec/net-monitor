@@ -13,11 +13,11 @@ struct Measurement: Identifiable, Sendable, Equatable {
     var isp: String
 }
 
-// MARK: - JSON do speedtest CLI (`speedtest -f json`)
+// MARK: - JSON do speedtest CLI da Ookla (`speedtest -f json`)
 
-/// Estrutura do JSON emitido pelo speedtest CLI da Ookla.
+/// Estrutura do JSON emitido pelo speedtest CLI da Ookla (fonte principal).
 /// `bandwidth` vem em bytes/segundo; a conversão para Mbps é feita em `asMeasurement()`.
-struct SpeedtestResult: Decodable {
+struct OoklaResult: Decodable {
     struct Ping: Decodable {
         let jitter: Double?
         let latency: Double?
@@ -62,6 +62,51 @@ struct SpeedtestResult: Decodable {
             packetLoss: packetLoss ?? 0,
             serverName: serverDescription,
             isp: isp ?? ""
+        )
+    }
+}
+
+// MARK: - JSON do librespeed-cli (`librespeed-cli --json`)
+
+/// Um resultado do librespeed-cli (fonte de fallback, ADR 0010). O `--json`
+/// emite um array com um objeto por teste (o `SpeedtestRunner` usa o primeiro).
+/// Unidades: `download` e `upload` em Mbps (confirmado na v1.0.15 pelo volume
+/// transferido e pela duração do teste, apesar de a documentação do projeto
+/// dizer bit/s); `ping` e `jitter` em ms.
+/// O LibreSpeed não mede perda de pacotes: `asMeasurement()` grava 0.
+struct LibreSpeedResult: Decodable {
+    struct Server: Decodable {
+        let name: String?
+        let url: String?
+    }
+
+    struct Client: Decodable {
+        let ip: String?
+        let org: String?
+    }
+
+    let server: Server?
+    let client: Client?
+    let ping: Double?
+    let jitter: Double?
+    let download: Double?
+    let upload: Double?
+
+    /// Converte o resultado bruto em uma `Measurement` (id 0; o banco atribui o real).
+    func asMeasurement(at date: Date = Date()) -> Measurement? {
+        guard let downloadMbps = download, let uploadMbps = upload else {
+            return nil
+        }
+        return Measurement(
+            id: 0,
+            timestamp: date,
+            downloadMbps: downloadMbps,
+            uploadMbps: uploadMbps,
+            pingMs: ping ?? 0,
+            jitterMs: jitter ?? 0,
+            packetLoss: 0,
+            serverName: server?.name ?? "",
+            isp: client?.org ?? ""
         )
     }
 }

@@ -1,7 +1,7 @@
 # ADR 0004 — Confiança explícita no tap teamookla/speedtest no install.sh
 
 - **Data:** 2026-06-12
-- **Status:** Aceito
+- **Status:** Aceito (o tap `teamookla/speedtest` continua em uso; o mesmo mecanismo de confiança passou a valer também para o tap `librespeed/tap` — ADRs 0009 e 0010)
 
 ## Contexto
 

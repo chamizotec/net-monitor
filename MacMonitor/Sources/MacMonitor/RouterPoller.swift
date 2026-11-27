@@ -68,9 +68,16 @@ final class RouterPoller {
         state.routerStates = state.routerStates.filter { knownIDs.contains($0.key) }
 
         // Dispositivos efetivamente consultáveis neste ciclo.
+        // A leitura do Keychain roda fora da thread principal: se o macOS
+        // exibir o diálogo de autorização, só este poller espera, sem
+        // congelar a Barra de Menus nem o monitoramento da máquina.
+        let enabledDevices = devices.filter(\.enabled)
+        let configs = await Task.detached {
+            enabledDevices.map { (device: $0, config: $0.connectionConfig()) }
+        }.value
+
         var active: [(device: SNMPDevice, config: RouterSNMPConfig)] = []
-        for device in devices where device.enabled {
-            let config = device.connectionConfig()
+        for (device, config) in configs {
             if config.isConfigured {
                 active.append((device, config))
             } else {

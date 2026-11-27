@@ -1,7 +1,7 @@
 # ADR 0001 — Stack nativa Swift/SwiftUI para o NetMonitor
 
 - **Data:** 2026-06-12
-- **Status:** Aceito
+- **Status:** Aceito (a escolha do executor do teste foi ampliada pelos ADRs 0009 e 0010: Ookla como fonte principal e librespeed-cli como fallback)
 
 ## Contexto
 

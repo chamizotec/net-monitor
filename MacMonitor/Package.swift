@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "NetMonitor",
+    name: "MacMonitor",
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "NetMonitor",
+            name: "MacMonitor",
             swiftSettings: [
                 // APIs como Process/Pipe ainda não são Sendable; o modo v5
                 // evita erros de concorrência estrita sem perder o Swift 6.3.

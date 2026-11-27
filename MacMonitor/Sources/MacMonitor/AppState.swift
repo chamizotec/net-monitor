@@ -11,6 +11,9 @@ final class AppState {
     var isTesting = false
     /// Mensagem do último erro; `nil` quando o último ciclo foi bem-sucedido.
     var lastError: String?
+    /// Aviso de que a última medição veio do fallback (librespeed-cli) por
+    /// indisponibilidade da Ookla; `nil` quando veio da fonte principal.
+    var fallbackNote: String?
 
     // MARK: - Monitoramento SNMP (múltiplos dispositivos)
 
@@ -23,9 +26,26 @@ final class AppState {
     /// configuradas (o poller está efetivamente coletando).
     var routerMonitoringActive = false
 
-    /// Título exibido na Barra de Menus.
+    // MARK: - Monitoramento da máquina (CPU, memória, disco)
+
+    /// Amostra mais recente da máquina; `nil` até a primeira leitura.
+    var systemSample: SystemSample?
+    /// Janela em memória (~15 min) das amostras, para os gráficos em tempo real.
+    var systemLive: [SystemSample] = []
+
+    // MARK: - Título da Barra de Menus
+
+    /// Título exibido na Barra de Menus, conforme o modo escolhido nas
+    /// Configurações (ADR 0013).
+    func menuBarTitle(for mode: MenuBarMode) -> String {
+        switch mode {
+        case .internet: return internetTitle
+        case .machine: return machineTitle
+        }
+    }
+
     /// Formato: "↓ 245.3 ↑ 31.2 Mbps"; "…" durante o teste; "!" anexado em erro.
-    var menuBarTitle: String {
+    private var internetTitle: String {
         if isTesting {
             return "…"
         }
@@ -37,7 +57,18 @@ final class AppState {
             )
             return lastError == nil ? base : base + " !"
         }
-        return lastError == nil ? "NetMonitor" : "NetMonitor !"
+        return lastError == nil ? "MacMonitor" : "MacMonitor !"
+    }
+
+    /// Formato: "CPU 23% · MEM 61% · DSK 95%" (DSK = espaço usado do volume).
+    private var machineTitle: String {
+        guard let sample = systemSample else { return "MacMonitor" }
+        return String(
+            format: "CPU %.0f%% · MEM %.0f%% · DSK %.0f%%",
+            sample.cpuPercent,
+            sample.memoryUsedPercent,
+            sample.diskUsedPercent
+        )
     }
 }
 
